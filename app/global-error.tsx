@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import * as Sentry from '@sentry/nextjs';
 import Link from 'next/link';
 import { RefreshCw, Home, TriangleAlert, ChevronDown, ChevronUp, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -41,8 +42,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    // Central place to hook real error reporting (Sentry, PostHog, etc.)
-    // e.g. reportError(error);
+    Sentry.captureException(error);
     // eslint-disable-next-line no-console
     console.error('[GlobalErrorBoundary]', error);
   }, [error]);

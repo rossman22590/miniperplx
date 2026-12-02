@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { withSentryConfig } from '@sentry/nextjs/config';
 import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
 
@@ -269,4 +270,16 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  org: 'tsi-36',
+  project: 'datavibes',
+  // Org token from the environment only - this repo is public. Without it the build still works and
+  // skips the source map upload.
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  // Upload source maps for all client chunks, including Next's own.
+  widenClientFileUpload: true,
+  // Send browser events through the app so ad-blockers don't drop them.
+  tunnelRoute: '/monitoring',
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+});

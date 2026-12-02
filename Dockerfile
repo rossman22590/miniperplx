@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Base image: Using Node.js 22 with Alpine Linux for a minimal footprint
 FROM node:22-alpine AS base
 
@@ -27,8 +28,16 @@ COPY . .
 COPY .env .env
 # Produce the standalone server output consumed by the runtime stage.
 ENV NEXT_OUTPUT=standalone
-# Build the Next.js application
-RUN npm run build
+# Sentry DSN. Not secret: it ships in the browser bundle, and NEXT_PUBLIC_ values are fixed at build time.
+# Optional - when unset, a value from the copied .env still applies, and with neither Sentry stays off.
+ARG NEXT_PUBLIC_SENTRY_DSN
+# Build the Next.js application.
+# Optional Sentry org token for source map upload, passed as a build secret so it never lands in a layer:
+#   docker build --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN --build-arg NEXT_PUBLIC_SENTRY_DSN=... .
+RUN --mount=type=secret,id=sentry_auth_token,required=false \
+  if [ -n "$NEXT_PUBLIC_SENTRY_DSN" ]; then export NEXT_PUBLIC_SENTRY_DSN; else unset NEXT_PUBLIC_SENTRY_DSN; fi; \
+  if [ -s /run/secrets/sentry_auth_token ]; then export SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token)"; fi; \
+  npm run build
 
 # Stage 3: Production runtime
 # Final stage that runs the application
