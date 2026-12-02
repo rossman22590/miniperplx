@@ -20,6 +20,7 @@ import {
   getAcceptedFileTypes,
   shouldBypassRateLimits,
   getFilteredModels,
+  isModelHidden,
   isModelRestrictedInRegion,
   supportsExtremeMode,
   supportsCanvasMode,
@@ -684,7 +685,9 @@ const ModelSwitcher: React.FC<ModelSwitcherProps> = React.memo(
       // When a specific provider is selected, show all models for that provider
       if (selectedProvider === 'all' && preferredModels && preferredModels.length > 0) {
         const preferredSet = new Set(preferredModels);
-        filtered = filtered.filter((model) => preferredSet.has(model.value));
+        const preferred = filtered.filter((model) => preferredSet.has(model.value));
+        // Favorites can all point at models we no longer offer; show everything rather than nothing
+        if (preferred.length > 0) filtered = preferred;
       }
 
       // Filter by attachment types
@@ -904,6 +907,13 @@ const ModelSwitcher: React.FC<ModelSwitcherProps> = React.memo(
       const currentModelExists = availableModels.find((m) => m.value === selectedModel);
       const isCurrentModelRestricted = isModelRestrictedInRegion(selectedModel, countryCode || undefined);
 
+      // If a saved selection points at a model we no longer offer, switch to default
+      if (isModelHidden(selectedModel) && selectedModel !== 'scira-default') {
+        console.log(`Auto-switching from unavailable model '${selectedModel}' to 'scira-default'`);
+        setSelectedModel('scira-default');
+        return;
+      }
+
       // If current model is restricted in user's region, switch to default
       if (isCurrentModelRestricted && selectedModel !== 'scira-default') {
         console.log(
@@ -997,7 +1007,7 @@ const ModelSwitcher: React.FC<ModelSwitcherProps> = React.memo(
         preferredModels && preferredModels.length > 0
           ? availableModels.filter((m) => preferredModels.includes(m.value))
           : availableModels;
-      const counts: Record<string, number> = { all: allBase.length };
+      const counts: Record<string, number> = { all: allBase.length || availableModels.length };
       for (const model of availableModels) {
         const provider = model.provider || getModelProvider(model.value, model.label);
         counts[provider] = (counts[provider] || 0) + 1;
@@ -4200,7 +4210,7 @@ const FormComponent: React.FC<FormComponentProps> = ({
 
         // Auto-switch to extreme-enabled model when extreme mode is selected
         if (group.id === 'extreme' && !supportsExtremeMode(selectedModel)) {
-          const extremeModels = models.filter((model) => {
+          const extremeModels = getFilteredModels().filter((model) => {
             if (!supportsExtremeMode(model.value)) return false;
             if (requiresAuthentication(model.value) && !user) return false;
             if (requiresProSubscription(model.value) && !isProUser) return false;
@@ -4222,7 +4232,7 @@ const FormComponent: React.FC<FormComponentProps> = ({
 
         // Auto-switch to canvas-supported model when canvas mode is selected
         if (group.id === 'canvas' && !supportsCanvasMode(selectedModel)) {
-          const canvasModels = models.filter((m) => supportsCanvasMode(m.value));
+          const canvasModels = getFilteredModels().filter((m) => supportsCanvasMode(m.value));
           const preferred = canvasModels.find((m) => m.value === 'scira-code') || canvasModels[0];
           if (preferred) {
             setSelectedModel(preferred.value);
@@ -4706,7 +4716,7 @@ const FormComponent: React.FC<FormComponentProps> = ({
   }, []);
 
   const getFirstVisionModel = useCallback(() => {
-    return models.find((model) => model.vision)?.value || selectedModel;
+    return getFilteredModels().find((model) => model.vision)?.value || selectedModel;
   }, [selectedModel]);
 
   const handleDrop = useCallback(

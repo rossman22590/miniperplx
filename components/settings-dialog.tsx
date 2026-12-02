@@ -75,7 +75,7 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tansta
 import { getAllMemories, deleteMemory, MemoryItem } from '@/lib/memory-actions';
 import { Loader2, Search, Zap, Pencil, Plus, MoreHorizontal, Link2Off } from 'lucide-react';
 import { getSearchGroups, type SearchGroupId } from '@/lib/utils';
-import { models, PROVIDERS, getModelProvider, type ModelProvider } from '@/ai/models';
+import { models, PROVIDERS, getFilteredModels, getModelProvider, type ModelProvider } from '@/ai/models';
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
 import { useIsProUser } from '@/contexts/user-context';
@@ -367,7 +367,7 @@ export function PreferencesSection({
   // Group models by provider for the customize UI
   const modelsByProvider = useMemo(() => {
     const groups = new Map<ModelProvider, typeof models>();
-    for (const m of models) {
+    for (const m of getFilteredModels()) {
       const provider = m.provider || getModelProvider(m.value, m.label);
       if (!groups.has(provider)) groups.set(provider, []);
       groups.get(provider)!.push(m);

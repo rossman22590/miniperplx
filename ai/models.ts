@@ -2860,13 +2860,94 @@ export function isModelRestrictedInRegion(modelValue: string, countryCode?: stri
   return isOpenAI || isAnthropic;
 }
 
-// Filter models based on user's region
+// Which upstream serves the chat models. ai/providers.ts sends every chat model through
+// OpenRouter, so this is 'openrouter'. Change it if providers.ts is ever pointed elsewhere.
+export type ChatGateway = 'openrouter' | 'direct';
+export const CHAT_GATEWAY = 'openrouter' as ChatGateway;
+
+// Providers we only offer through OpenRouter. Their models are hidden on any other gateway.
+const OPENROUTER_ONLY_PROVIDERS = new Set<ModelProvider>(['openai', 'anthropic']);
+
+// Picker models whose OpenRouter slug no longer resolves (checked against
+// https://openrouter.ai/api/v1/models on 2026-12-01). They stay in `models` so old chats
+// keep their label, but they are hidden from every picker.
+const RETIRED_MODELS = new Set<string>([
+  // xAI
+  'scira-code',
+  'scira-grok-3',
+  'scira-grok-3-mini',
+  'scira-grok-4',
+  'scira-grok-4-fast',
+  'scira-grok-4-fast-think',
+  // OpenAI
+  'scira-gpt-5.3-chat-latest',
+  'scira-gpt5-codex',
+  'scira-o4-mini',
+  // Google
+  'scira-google',
+  'scira-google-think',
+  'scira-google-pro',
+  'scira-google-pro-think',
+  // Alibaba
+  'scira-qwen-4b',
+  'scira-qwen-4b-thinking',
+  'scira-qwen-235-think',
+  'scira-qwen-coder-plus',
+  'scira-qwen-3-vl-thinking',
+  'scira-qwen-3-vl-30b-thinking',
+  'scira-qwen-3-next-think',
+  'scira-qwen-3-max',
+  'scira-qwen-3-max-preview',
+  'scira-qwen-3-max-preview-thinking',
+  // DeepSeek, MoonShot
+  'scira-deepseek-r1',
+  'scira-kimi-k2-v2-thinking',
+  // Mistral
+  'scira-mistral-medium',
+  'scira-magistral-small',
+  'scira-magistral-medium',
+  'scira-leanstral',
+  'scira-devstral-small',
+  // Minimax
+  'scira-minimax',
+  'scira-minimax-m2',
+  'scira-minimax-m2.1',
+  'scira-minimax-m2.1-lightning',
+  // ByteDance
+  'scira-seed-1.6',
+  'scira-seed-1.6-flash',
+  'scira-seed-1.8',
+  // Vendors no longer on OpenRouter, or whose only listed version is gone
+  'scira-trinity-mini',
+  'scira-trinity-large',
+  'scira-step-3.5-flash',
+  'scira-kat-coder',
+  'scira-mimo-v2-flash',
+  'scira-mimo-v2-pro',
+  'scira-sarvam-105b',
+  'scira-mercury-2',
+]);
+
+// True for a known model that must not be offered: retired upstream, or from an
+// OpenRouter-only provider while the gateway is not OpenRouter.
+export function isModelHidden(modelValue: string): boolean {
+  const model = getModelConfig(modelValue);
+  if (!model) return false;
+  if (RETIRED_MODELS.has(model.value)) return true;
+
+  const provider = model.provider || getModelProvider(model.value, model.label);
+  return OPENROUTER_ONLY_PROVIDERS.has(provider) && CHAT_GATEWAY !== 'openrouter';
+}
+
+// Models that can be offered to a user, optionally narrowed by the user's region
 export function getFilteredModels(countryCode?: string): Model[] {
+  const available = models.filter((model) => !isModelHidden(model.value));
+
   if (!countryCode || !RESTRICTED_REGIONS.includes(countryCode.toUpperCase())) {
-    return models;
+    return available;
   }
 
-  return models.filter((model) => !isModelRestrictedInRegion(model.value, countryCode));
+  return available.filter((model) => !isModelRestrictedInRegion(model.value, countryCode));
 }
 
 // Legacy arrays for backward compatibility (deprecated - use helper functions instead)
